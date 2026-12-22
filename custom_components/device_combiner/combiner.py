@@ -15,6 +15,7 @@ from .const import (
     CONF_KIND,
     CONF_MEDIA_SOURCES,
     CONF_POWER_ON_WAIT,
+    DEFAULT_POWER_ON_WAIT,
     EACH_IN_ORDER,
     KIND_ROLES,
     MISSING,
@@ -26,6 +27,8 @@ from .const import (
     ROLE_POWER_STATE,
     ROLE_SOURCE,
 )
+
+_PLAYING_STATES = {"playing", "paused", "buffering"}
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,7 +61,7 @@ class Combiner:
         if isinstance(sources, str):
             sources = sources.split(",")
         self.media_sources: list[str] = [s.strip() for s in sources if str(s).strip()]
-        self.power_on_wait = float(self.config.get(CONF_POWER_ON_WAIT, 30) or 0)
+        self.power_on_wait = float(self.config.get(CONF_POWER_ON_WAIT, DEFAULT_POWER_ON_WAIT) or 0)
         self._listeners: set[Callable[[], None]] = set()
         self._changed = asyncio.Event()
 
@@ -78,10 +81,16 @@ class Combiner:
 
     def pick(self, role: str) -> str | None:
         """The first available entity for a role; later ones are fallbacks."""
-        for entity_id in self.roles.get(role, []):
-            if self.usable(entity_id):
-                return entity_id
-        return None
+        usable = [e for e in self.roles.get(role, []) if self.usable(e)]
+        if role == ROLE_MEDIA and len(usable) > 1:
+            # One device can have several players (Cast is "off" while nothing is cast, while the
+            # Android TV one is on): the one playing wins, then one that's on.
+            for wanted in (_PLAYING_STATES, None):
+                for entity_id in usable:
+                    state = self.hass.states.get(entity_id).state
+                    if state in wanted if wanted else state not in OFF_STATES:
+                        return entity_id
+        return usable[0] if usable else None
 
     def state(self, role: str) -> State | None:
         entity_id = self.pick(role)

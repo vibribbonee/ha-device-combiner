@@ -18,6 +18,7 @@ from .const import (
     CONF_MEDIA_SOURCES,
     CONF_NAME,
     CONF_POWER_ON_WAIT,
+    DEFAULT_POWER_ON_WAIT,
     DOMAIN,
     EXTRA_DOMAINS,
     KIND_LIGHT,
@@ -92,7 +93,7 @@ def _roles_schema(kind: str, current: dict) -> vol.Schema:
     if kind == KIND_MEDIA_PLAYER:
         fields[vol.Optional(CONF_MEDIA_SOURCES, description=_suggest(current.get(CONF_MEDIA_SOURCES)))] = (
             selector.TextSelector(selector.TextSelectorConfig(multiple=True)))
-    fields[vol.Optional(CONF_POWER_ON_WAIT, default=current.get(CONF_POWER_ON_WAIT, 30))] = selector.NumberSelector(
+    fields[vol.Optional(CONF_POWER_ON_WAIT, default=current.get(CONF_POWER_ON_WAIT, DEFAULT_POWER_ON_WAIT))] = selector.NumberSelector(
         selector.NumberSelectorConfig(min=0, max=180, step=1, unit_of_measurement="s",
                                       mode=selector.NumberSelectorMode.BOX))
     return vol.Schema(fields)

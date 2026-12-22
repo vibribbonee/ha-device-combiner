@@ -153,6 +153,22 @@ async def test_volume_goes_to_the_soundbar_with_the_tv_as_fallback(hass, parts):
     assert parts.calls(TV)[-1][1:] == ("volume_set", {"volume_level": 0.2})
 
 
+async def test_media_from_the_streamer_player_that_is_on(hass, parts):
+    # A streamer with a Cast player ("off" while nothing is cast) and an Android TV one that's on.
+    cast = "media_player.streamer_cast"
+    er.async_get(hass).async_get_or_create("media_player", "demo", "streamer_cast", suggested_object_id="streamer_cast")
+    parts.set(cast, "off", friendly_name="Streamer Cast")
+    parts.set(STREAMER, "on", app_name="SmartTube", supported_features=1 | 16384 | 512)
+    parts.set(TV, "on", **{**TV_ON, "source": "HDMI 2"})
+    await _setup(hass, parts, media=[cast, STREAMER])
+    assert hass.states.get(COMBINED).attributes["parts"]["media"] == STREAMER
+    parts.set(cast, "playing", media_title="A song", supported_features=1 | 16384 | 512)
+    await hass.async_block_till_done()
+    state = hass.states.get(COMBINED)
+    assert state.attributes["parts"]["media"] == cast, "the one playing wins"
+    assert state.attributes["media_title"] == "A song"
+
+
 async def test_sound_mode_from_the_soundbar(hass, parts):
     parts.set(TV, "on", **TV_ON)
     await _setup(hass, parts)

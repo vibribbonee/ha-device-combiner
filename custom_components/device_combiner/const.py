@@ -10,6 +10,7 @@ CONF_EXTRAS = "extras"
 CONF_HIDE_PARTS = "hide_parts"
 CONF_HIDDEN = "hidden"
 CONF_POWER_ON_WAIT = "power_on_wait"
+DEFAULT_POWER_ON_WAIT = 60  # seconds; a TV woken by Wake-on-LAN can take ~40
 CONF_MEDIA_SOURCES = "media_sources"
 
 KIND_MEDIA_PLAYER = "media_player"
