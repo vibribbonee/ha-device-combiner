@@ -10,6 +10,9 @@ from .combiner import Combiner
 from .const import (
     CONF_HIDDEN,
     CONF_HIDE_PARTS,
+    KIND_CLIMATE,
+    KIND_COVER,
+    KIND_FAN,
     KIND_LIGHT,
     KIND_MEDIA_PLAYER,
     KIND_SWITCH,
@@ -18,7 +21,8 @@ from .const import (
 MIRROR_PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.NUMBER, Platform.SELECT,
                     Platform.SENSOR, Platform.SWITCH]
 MAIN_PLATFORM = {KIND_MEDIA_PLAYER: Platform.MEDIA_PLAYER, KIND_LIGHT: Platform.LIGHT,
-                 KIND_SWITCH: Platform.SWITCH}
+                 KIND_SWITCH: Platform.SWITCH, KIND_CLIMATE: Platform.CLIMATE, KIND_FAN: Platform.FAN,
+                 KIND_COVER: Platform.COVER}
 
 
 def _platforms(combiner: Combiner) -> list[Platform]:

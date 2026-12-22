@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .combiner import Combiner
+from .combiner import Combiner, fraction, number_step, number_value
 from .const import ROLE_POWER_OFF, ROLE_POWER_ON, ROLE_SOURCE, ROLE_VOLUME
 from .entity import MainEntity
 
@@ -109,11 +109,7 @@ class CombinedMediaPlayer(MainEntity, MediaPlayerEntity, RestoreEntity):
             return None
         if state.domain == "media_player":
             return state.attributes.get("volume_level")
-        try:
-            low, high = float(state.attributes.get("min", 0)), float(state.attributes.get("max", 100))
-            return max(0.0, min(1.0, (float(state.state) - low) / (high - low))) if high > low else None
-        except ValueError:
-            return None
+        return fraction(state)
 
     @property
     def is_volume_muted(self) -> bool | None:
@@ -189,12 +185,7 @@ class CombinedMediaPlayer(MainEntity, MediaPlayerEntity, RestoreEntity):
 
     def _number_value(self, level: float) -> float | None:
         state = self._volume()
-        if state is None or state.domain == "media_player":
-            return None
-        low, high = float(state.attributes.get("min", 0)), float(state.attributes.get("max", 100))
-        step = float(state.attributes.get("step", 1) or 1)
-        value = low + max(0.0, min(1.0, level)) * (high - low)
-        return round(round(value / step) * step, 6)
+        return None if state is None or state.domain == "media_player" else number_value(state, level)
 
     async def async_set_volume_level(self, volume: float) -> None:
         await self._volume_call("volume_set", self._number_value(volume), volume_level=volume)
@@ -202,18 +193,14 @@ class CombinedMediaPlayer(MainEntity, MediaPlayerEntity, RestoreEntity):
     async def async_volume_up(self) -> None:
         state = self._volume()
         if state is not None and state.domain != "media_player":
-            step = float(state.attributes.get("step", 1) or 1)
-            await self.combiner.async_call(state.entity_id, "set_value", {
-                "value": min(float(state.attributes.get("max", 100)), float(state.state) + step)})
+            await self.combiner.async_call(state.entity_id, "set_value", {"value": number_step(state, 1)})
         else:
             await self._volume_call("volume_up")
 
     async def async_volume_down(self) -> None:
         state = self._volume()
         if state is not None and state.domain != "media_player":
-            step = float(state.attributes.get("step", 1) or 1)
-            await self.combiner.async_call(state.entity_id, "set_value", {
-                "value": max(float(state.attributes.get("min", 0)), float(state.state) - step)})
+            await self.combiner.async_call(state.entity_id, "set_value", {"value": number_step(state, -1)})
         else:
             await self._volume_call("volume_down")
 

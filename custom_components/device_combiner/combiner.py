@@ -18,14 +18,20 @@ from .const import (
     DEFAULT_POWER_ON_WAIT,
     EACH_IN_ORDER,
     KIND_ROLES,
+    KINDS_WITH_WAIT,
     MISSING,
     OFF_STATES,
+    ROLE_CLOSE,
     ROLE_DOMAINS,
     ROLE_MEDIA,
+    ROLE_OPEN,
+    ROLE_OPEN_STATE,
+    ROLE_OSCILLATE,
     ROLE_POWER_OFF,
     ROLE_POWER_ON,
     ROLE_POWER_STATE,
     ROLE_SOURCE,
+    ROLE_STOP,
 )
 
 _PLAYING_STATES = {"playing", "paused", "buffering"}
@@ -35,13 +41,51 @@ _LOGGER = logging.getLogger(__name__)
 # The action that switches each kind of part on or off.
 _ON = {"button": ("button", "press"), "input_button": ("input_button", "press"),
        "script": ("script", "turn_on"), "scene": ("scene", "turn_on")}
-_OFF_CAPABLE = {"switch", "light", "input_boolean", "media_player", "remote", "fan", "script"}
+_OFF_CAPABLE = {"switch", "light", "input_boolean", "media_player", "remote", "fan", "climate", "script"}
+# Open, close and stop: what a cover part does; any other part is pressed or switched on.
+# Roles whose switch says nothing about whether the device is on.
+_NOT_POWER = {ROLE_OSCILLATE, ROLE_OPEN_STATE}
+_COVER_ACTION = {ROLE_OPEN: "open_cover", ROLE_CLOSE: "close_cover", ROLE_STOP: "stop_cover"}
 
 
 def as_list(value) -> list[str]:
     if not value:
         return []
     return [value] if isinstance(value, str) else [v for v in value if v]
+
+
+# ---- numbers as fractions --------------------------------------------------
+# A number part (volume, brightness, speed, position) is read and set as 0..1 of
+# its own range, rounded to its step. A sensor has no range: it reads as 0..100.
+def number_range(state: State) -> tuple[float, float, float]:
+    if state.domain == "sensor":
+        return 0.0, 100.0, 1.0
+    low, high = float(state.attributes.get("min", 0)), float(state.attributes.get("max", 100))
+    return low, high, float(state.attributes.get("step", 1) or 1)
+
+
+def fraction(state: State | None) -> float | None:
+    """A number part's value as 0..1, or None when it can't be read."""
+    if state is None:
+        return None
+    try:
+        low, high, _step = number_range(state)
+        return max(0.0, min(1.0, (float(state.state) - low) / (high - low))) if high > low else None
+    except ValueError:
+        return None
+
+
+def number_value(state: State, part: float) -> float:
+    """The number part's value for 0..1, on its step."""
+    low, high, step = number_range(state)
+    value = low + max(0.0, min(1.0, part)) * (high - low)
+    return round(round(value / step) * step, 6)
+
+
+def number_step(state: State, direction: int) -> float:
+    """One step up (1) or down (-1) from the number part's value, within its range."""
+    low, high, step = number_range(state)
+    return max(low, min(high, float(state.state) + direction * step))
 
 
 class Combiner:
@@ -61,7 +105,8 @@ class Combiner:
         if isinstance(sources, str):
             sources = sources.split(",")
         self.media_sources: list[str] = [s.strip() for s in sources if str(s).strip()]
-        self.power_on_wait = float(self.config.get(CONF_POWER_ON_WAIT, DEFAULT_POWER_ON_WAIT) or 0)
+        self.power_on_wait = float(self.config.get(CONF_POWER_ON_WAIT, DEFAULT_POWER_ON_WAIT) or 0) \
+            if self.kind in KINDS_WITH_WAIT else 0.0
         self._listeners: set[Callable[[], None]] = set()
         self._changed = asyncio.Event()
 
@@ -117,8 +162,8 @@ class Combiner:
         if self.roles.get(ROLE_POWER_STATE):
             return self.roles[ROLE_POWER_STATE]
         reports = set(ROLE_DOMAINS[ROLE_POWER_STATE])
-        working = [e for role, ents in self.roles.items() if role not in EACH_IN_ORDER for e in ents
-                   if e.split(".", 1)[0] in reports]
+        working = [e for role, ents in self.roles.items() if role not in EACH_IN_ORDER | _NOT_POWER
+                   for e in ents if e.split(".", 1)[0] in reports]
         return working or [e for e in self.roles.get(ROLE_POWER_ON, []) if e.split(".", 1)[0] in reports]
 
     @property
@@ -128,7 +173,8 @@ class Combiner:
         A TV that drops off the network when it is off then shows as off, not
         unavailable, so it can still be switched on (for example by Wake-on-LAN).
         """
-        return any(self.usable(e) for e in self.parts) or bool(self.roles.get(ROLE_POWER_ON))
+        return any(self.usable(e) for e in self.parts) or any(
+            self.roles.get(role) for role in (ROLE_POWER_ON, ROLE_OPEN, ROLE_CLOSE))
 
     @property
     def is_on(self) -> bool:
@@ -180,26 +226,40 @@ class Combiner:
                 return [entity_id]
         return []
 
-    async def async_power(self, on: bool) -> None:
-        """Switch every on (or off) part in order; one failing does not stop the rest."""
-        parts = self.roles.get(ROLE_POWER_ON if on else ROLE_POWER_OFF) or self._fallback_switches()
+    async def _each(self, parts: list[str], what: str, act) -> None:
+        """Run act on every part in order; one failing does not stop the rest."""
         if not parts:
-            raise HomeAssistantError(f"{self.entry.title}: nothing set up to turn it {'on' if on else 'off'}")
+            raise HomeAssistantError(f"{self.entry.title}: nothing set up to {what}")
         errors = []
         for entity_id in parts:
             try:
-                await self._switch_part(entity_id, on)
+                await act(entity_id)
             except HomeAssistantError as err:
                 _LOGGER.warning("%s: %s failed (%s)", self.entry.title, entity_id, err)
                 errors.append(err)
         if len(errors) == len(parts):
-            raise HomeAssistantError(f"{self.entry.title}: could not turn it {'on' if on else 'off'}")
+            raise HomeAssistantError(f"{self.entry.title}: could not {what}")
+
+    async def async_power(self, on: bool) -> None:
+        """Switch every on (or off) part in order, then wait for it to answer."""
+        parts = self.roles.get(ROLE_POWER_ON if on else ROLE_POWER_OFF) or self._fallback_switches()
+        await self._each(parts, f"turn it {'on' if on else 'off'}", lambda e: self._switch_part(e, on))
         if on:
             await self.async_wait_until_on()
 
+    async def async_run(self, role: str) -> None:
+        """Open, close or stop: a cover part does that; buttons, scripts and switches are pressed."""
+        async def act(entity_id: str) -> None:
+            if entity_id.startswith("cover."):
+                await self.async_call(entity_id, _COVER_ACTION[role])
+            else:
+                await self._switch_part(entity_id, True)
+        await self._each(self.roles.get(role, []), role, act)
+
     async def async_wait_until_on(self) -> bool:
         """After switching on, wait until it reports on, so a next step (an input) reaches it."""
-        if self.is_on or not self.power_on_wait:
+        if self.is_on or not self.power_on_wait or not self._state_parts():
+            # Nothing can say it's on: don't wait for an answer that never comes.
             return self.is_on
         loop = self.hass.loop
         deadline = loop.time() + self.power_on_wait

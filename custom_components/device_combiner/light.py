@@ -13,7 +13,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .combiner import Combiner
+from .combiner import Combiner, fraction, number_value
 from .const import ROLE_BRIGHTNESS, ROLE_COLOR, ROLE_POWER_OFF, ROLE_POWER_ON
 from .entity import MainEntity
 
@@ -78,11 +78,8 @@ class CombinedLight(MainEntity, LightEntity):
             return None
         if state.domain == "light":
             return state.attributes.get(ATTR_BRIGHTNESS)
-        try:
-            low, high = float(state.attributes.get("min", 0)), float(state.attributes.get("max", 100))
-            return round(255 * (float(state.state) - low) / (high - low)) if high > low else None
-        except ValueError:
-            return None
+        part = fraction(state)
+        return round(255 * part) if part is not None else None
 
     def _color_attr(self, key: str) -> Any:
         color = self._color()
@@ -130,10 +127,7 @@ class CombinedLight(MainEntity, LightEntity):
         brightness = kwargs.get(ATTR_BRIGHTNESS)
         if bright is not None and bright.domain != "light":
             if brightness is not None:
-                low, high = float(bright.attributes.get("min", 0)), float(bright.attributes.get("max", 100))
-                step = float(bright.attributes.get("step", 1) or 1)
-                value = round(round((low + brightness / 255 * (high - low)) / step) * step, 6)
-                await c.async_call(bright.entity_id, "set_value", {"value": value})
+                await c.async_call(bright.entity_id, "set_value", {"value": number_value(bright, brightness / 255)})
             brightness = None
         elif bright is not None and (color is None or bright.entity_id != color.entity_id):
             # A separate light for brightness only.

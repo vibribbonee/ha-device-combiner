@@ -25,7 +25,20 @@
           "media_sources": "Media only on these inputs",
           "brightness": "Brightness from",
           "color": "Color from",
-          "power_on_wait": "Wait to turn on"
+          "power_on_wait": "Wait to turn on",
+          "temperature": "Target temperature from",
+          "current_temperature": "Room temperature from",
+          "humidity": "Humidity from",
+          "hvac_mode": "Mode from",
+          "fan_mode": "Fan mode from",
+          "speed": "Speed from",
+          "oscillate": "Oscillation from",
+          "preset": "Presets from",
+          "open": "Open with",
+          "close": "Close with",
+          "stop": "Stop with",
+          "position": "Position from",
+          "open_state": "Open or closed from"
         },
         "data_description": {
           "power_on": "Each one, in order. For example Wake-on-LAN, then the TV.",
@@ -34,7 +47,14 @@
           "volume": "The first one that's available; the rest are fallbacks.",
           "media": "What's playing, and play/pause.",
           "media_sources": "Empty: always. On other inputs, media comes from the input part.",
-          "power_on_wait": "Up to this long, before an input is picked."
+          "power_on_wait": "Up to this long for it to answer, before the next step (an input, a mode).",
+          "hvac_mode": "Mode names like Cool or Heat are matched.",
+          "speed": "A select's options are levels, slowest first.",
+          "open": "Each one, in order.",
+          "close": "Each one, in order.",
+          "stop": "Each one, in order.",
+          "position": "A number or sensor reads as 0–100%.",
+          "open_state": "A contact sensor: on means open."
         },
         "description": "{name}"
       },
@@ -69,7 +89,20 @@
           "media_sources": "Media only on these inputs",
           "brightness": "Brightness from",
           "color": "Color from",
-          "power_on_wait": "Wait to turn on"
+          "power_on_wait": "Wait to turn on",
+          "temperature": "Target temperature from",
+          "current_temperature": "Room temperature from",
+          "humidity": "Humidity from",
+          "hvac_mode": "Mode from",
+          "fan_mode": "Fan mode from",
+          "speed": "Speed from",
+          "oscillate": "Oscillation from",
+          "preset": "Presets from",
+          "open": "Open with",
+          "close": "Close with",
+          "stop": "Stop with",
+          "position": "Position from",
+          "open_state": "Open or closed from"
         },
         "data_description": {
           "power_on": "Each one, in order. For example Wake-on-LAN, then the TV.",
@@ -78,7 +111,14 @@
           "volume": "The first one that's available; the rest are fallbacks.",
           "media": "What's playing, and play/pause.",
           "media_sources": "Empty: always. On other inputs, media comes from the input part.",
-          "power_on_wait": "Up to this long, before an input is picked."
+          "power_on_wait": "Up to this long for it to answer, before the next step (an input, a mode).",
+          "hvac_mode": "Mode names like Cool or Heat are matched.",
+          "speed": "A select's options are levels, slowest first.",
+          "open": "Each one, in order.",
+          "close": "Each one, in order.",
+          "stop": "Each one, in order.",
+          "position": "A number or sensor reads as 0–100%.",
+          "open_state": "A contact sensor: on means open."
         }
       },
       "extras": {
@@ -103,6 +143,9 @@
       "options": {
         "media_player": "Media player",
         "light": "Light",
+        "climate": "Climate",
+        "fan": "Fan",
+        "cover": "Cover",
         "switch": "Switch"
       }
     }

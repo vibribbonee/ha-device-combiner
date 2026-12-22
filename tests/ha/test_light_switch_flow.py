@@ -149,7 +149,7 @@ async def test_configure_can_clear_a_role(hass):
                                    "power_on_wait": 0, "hide_parts": True})
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(result["flow_id"], {
-        "power_on": [PLUG_A], "power_on_wait": 0})
+        "power_on": [PLUG_A]})  # a switch has no next step, so no wait field
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"hide_parts": False})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()

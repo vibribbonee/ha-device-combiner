@@ -21,17 +21,34 @@ from .const import (
     DEFAULT_POWER_ON_WAIT,
     DOMAIN,
     EXTRA_DOMAINS,
+    KIND_CLIMATE,
+    KIND_COVER,
+    KIND_FAN,
     KIND_LIGHT,
     KIND_MEDIA_PLAYER,
     KIND_ROLES,
     KINDS,
+    KINDS_WITH_WAIT,
     ROLE_BRIGHTNESS,
+    ROLE_CLOSE,
     ROLE_COLOR,
+    ROLE_CURRENT_TEMPERATURE,
     ROLE_DOMAINS,
+    ROLE_FAN_MODE,
+    ROLE_HUMIDITY,
+    ROLE_HVAC_MODE,
     ROLE_MEDIA,
+    ROLE_OPEN,
+    ROLE_OPEN_STATE,
+    ROLE_OSCILLATE,
+    ROLE_POSITION,
     ROLE_POWER_ON,
     ROLE_POWER_STATE,
+    ROLE_PRESET,
     ROLE_SOURCE,
+    ROLE_SPEED,
+    ROLE_STOP,
+    ROLE_TEMPERATURE,
     ROLE_VOLUME,
 )
 
@@ -60,6 +77,13 @@ def suggest_roles(hass: HomeAssistant, kind: str, devices: list[str]) -> dict[st
         state = hass.states.get(entity_id)
         return int(state.attributes.get("supported_features", 0)) if state else 0
 
+    def attr(entity_id: str, key: str):
+        state = hass.states.get(entity_id)
+        return state.attributes.get(key) if state else None
+
+    def named(entities: list[str], *words: str) -> list[str]:
+        return [e for e in entities if any(w in e for w in words)]
+
     suggestions: dict[str, list[str]] = {}
     if kind == KIND_MEDIA_PLAYER:
         players = of("media_player")
@@ -79,6 +103,35 @@ def suggest_roles(hass: HomeAssistant, kind: str, devices: list[str]) -> dict[st
         suggestions[ROLE_COLOR] = lights[:1]
         suggestions[ROLE_BRIGHTNESS] = [e for e in of("number") if "bright" in e or "backlight" in e][:1]
         suggestions[ROLE_POWER_ON] = of("switch")[:1]
+    elif kind == KIND_CLIMATE:
+        climates = of("climate")[:1]
+        selects = of("select", "input_select")
+        sensors = of("sensor")
+        suggestions[ROLE_HVAC_MODE] = climates or named(selects, "mode")[:1]
+        suggestions[ROLE_TEMPERATURE] = climates or named(of("number", "input_number"), "temp")[:1]
+        suggestions[ROLE_CURRENT_TEMPERATURE] = [e for e in sensors if attr(e, "device_class") == "temperature"][:1]
+        suggestions[ROLE_HUMIDITY] = [e for e in sensors if attr(e, "device_class") == "humidity"][:1]
+        suggestions[ROLE_FAN_MODE] = [e for e in climates if attr(e, "fan_modes")] or named(selects, "fan")[:1]
+        if not climates:
+            suggestions[ROLE_POWER_ON] = of("switch")[:1]
+    elif kind == KIND_FAN:
+        fans = of("fan")[:1]
+        selects = of("select", "input_select")
+        suggestions[ROLE_SPEED] = fans or named(of("number", "input_number") + selects, "speed")[:1]
+        suggestions[ROLE_OSCILLATE] = ([e for e in fans if attr(e, "oscillating") is not None]
+                                       or named(of("switch"), "oscillat", "swing")[:1])
+        suggestions[ROLE_PRESET] = [e for e in fans if attr(e, "preset_modes")] or named(selects, "preset", "mode")[:1]
+        if not fans:
+            suggestions[ROLE_POWER_ON] = [e for e in of("switch") if e not in suggestions[ROLE_OSCILLATE]][:1]
+    elif kind == KIND_COVER:
+        covers = of("cover")[:1]
+        pressers = of("button", "input_button", "script", "switch")
+        suggestions[ROLE_OPEN] = [] if covers else named(pressers, "open", "up")[:1]
+        suggestions[ROLE_CLOSE] = [] if covers else named(pressers, "close", "down")[:1]
+        suggestions[ROLE_STOP] = [] if covers else named(pressers, "stop")[:1]
+        suggestions[ROLE_POSITION] = covers or named(of("number", "input_number", "sensor"), "position")[:1]
+        suggestions[ROLE_OPEN_STATE] = [e for e in of("binary_sensor") if attr(e, "device_class") in (
+            "door", "window", "opening", "garage_door")][:1]
     else:
         switches = of("switch", "input_boolean")[:1]
         suggestions[ROLE_POWER_ON] = switches
@@ -93,9 +146,10 @@ def _roles_schema(kind: str, current: dict) -> vol.Schema:
     if kind == KIND_MEDIA_PLAYER:
         fields[vol.Optional(CONF_MEDIA_SOURCES, description=_suggest(current.get(CONF_MEDIA_SOURCES)))] = (
             selector.TextSelector(selector.TextSelectorConfig(multiple=True)))
-    fields[vol.Optional(CONF_POWER_ON_WAIT, default=current.get(CONF_POWER_ON_WAIT, DEFAULT_POWER_ON_WAIT))] = selector.NumberSelector(
-        selector.NumberSelectorConfig(min=0, max=180, step=1, unit_of_measurement="s",
-                                      mode=selector.NumberSelectorMode.BOX))
+    if kind in KINDS_WITH_WAIT:
+        fields[vol.Optional(CONF_POWER_ON_WAIT, default=current.get(CONF_POWER_ON_WAIT, DEFAULT_POWER_ON_WAIT))] = (
+            selector.NumberSelector(selector.NumberSelectorConfig(
+                min=0, max=180, step=1, unit_of_measurement="s", mode=selector.NumberSelectorMode.BOX)))
     return vol.Schema(fields)
 
 
