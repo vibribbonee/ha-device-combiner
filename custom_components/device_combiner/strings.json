@@ -1,0 +1,109 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Combine devices",
+        "data": {
+          "name": "Name",
+          "kind": "Type",
+          "devices": "Made of"
+        },
+        "data_description": {
+          "devices": "Used to fill in the next step."
+        }
+      },
+      "roles": {
+        "title": "Who does what",
+        "data": {
+          "power_on": "Turn on with",
+          "power_off": "Turn off with",
+          "power_state": "On or off from",
+          "source": "Input from",
+          "volume": "Volume from",
+          "media": "Media from",
+          "media_sources": "Media only on these inputs",
+          "brightness": "Brightness from",
+          "color": "Color from",
+          "power_on_wait": "Wait to turn on"
+        },
+        "data_description": {
+          "power_on": "Each one, in order. For example Wake-on-LAN, then the TV.",
+          "power_off": "Each one, in order. Empty: the part that says it's on.",
+          "power_state": "The first one that's available.",
+          "volume": "The first one that's available; the rest are fallbacks.",
+          "media": "What's playing, and play/pause.",
+          "media_sources": "Empty: always. On other inputs, media comes from the input part.",
+          "power_on_wait": "Up to this long, before an input is picked."
+        },
+        "description": "{name}"
+      },
+      "extras": {
+        "title": "Extras",
+        "data": {
+          "extras": "Extra entities",
+          "hide_parts": "Hide the parts"
+        },
+        "data_description": {
+          "extras": "Shown on this device too.",
+          "hide_parts": "From entity lists, while they're part of this device."
+        }
+      }
+    },
+    "error": {
+      "no_parts": "Pick at least one part.",
+      "no_name": "Give it a name."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Who does what",
+        "data": {
+          "power_on": "Turn on with",
+          "power_off": "Turn off with",
+          "power_state": "On or off from",
+          "source": "Input from",
+          "volume": "Volume from",
+          "media": "Media from",
+          "media_sources": "Media only on these inputs",
+          "brightness": "Brightness from",
+          "color": "Color from",
+          "power_on_wait": "Wait to turn on"
+        },
+        "data_description": {
+          "power_on": "Each one, in order. For example Wake-on-LAN, then the TV.",
+          "power_off": "Each one, in order. Empty: the part that says it's on.",
+          "power_state": "The first one that's available.",
+          "volume": "The first one that's available; the rest are fallbacks.",
+          "media": "What's playing, and play/pause.",
+          "media_sources": "Empty: always. On other inputs, media comes from the input part.",
+          "power_on_wait": "Up to this long, before an input is picked."
+        }
+      },
+      "extras": {
+        "title": "Extras",
+        "data": {
+          "extras": "Extra entities",
+          "hide_parts": "Hide the parts"
+        },
+        "data_description": {
+          "extras": "Shown on this device too.",
+          "hide_parts": "From entity lists, while they're part of this device."
+        }
+      }
+    },
+    "error": {
+      "no_parts": "Pick at least one part.",
+      "no_name": "Give it a name."
+    }
+  },
+  "selector": {
+    "kind": {
+      "options": {
+        "media_player": "Media player",
+        "light": "Light",
+        "switch": "Switch"
+      }
+    }
+  }
+}

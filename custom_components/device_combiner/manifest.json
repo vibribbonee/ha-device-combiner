@@ -1,0 +1,12 @@
+{
+  "domain": "device_combiner",
+  "name": "Device Combiner",
+  "codeowners": ["@vibribbonee"],
+  "config_flow": true,
+  "documentation": "https://github.com/vibribbonee/ha-device-combiner#readme",
+  "integration_type": "helper",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/vibribbonee/ha-device-combiner/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
