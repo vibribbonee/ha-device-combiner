@@ -7,7 +7,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
 from .combiner import Combiner
-from .const import CONF_HIDDEN, CONF_HIDE_PARTS, KIND_LIGHT, KIND_MEDIA_PLAYER, KIND_SWITCH
+from .const import (
+    CONF_HIDDEN,
+    CONF_HIDE_PARTS,
+    KIND_LIGHT,
+    KIND_MEDIA_PLAYER,
+    KIND_SWITCH,
+)
 
 MIRROR_PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.NUMBER, Platform.SELECT,
                     Platform.SENSOR, Platform.SWITCH]

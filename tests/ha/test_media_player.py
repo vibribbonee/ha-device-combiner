@@ -129,6 +129,16 @@ async def test_turn_on_wakes_then_waits_then_picks_the_input(hass, parts):
     assert hass.states.get(COMBINED).attributes["source"] == "HDMI 2"
 
 
+async def test_inputs_stay_listed_while_off(hass, parts):
+    parts.set(TV, "on", **TV_ON)
+    await _setup(hass, parts)
+    parts.set(TV, "unavailable")  # off and unreachable: no inputs, no features
+    await hass.async_block_till_done()
+    state = hass.states.get(COMBINED)
+    assert state.state == "off"
+    assert state.attributes["source_list"] == TV_ON["source_list"], "an input can be picked to turn it on"
+
+
 async def test_volume_goes_to_the_soundbar_with_the_tv_as_fallback(hass, parts):
     parts.set(TV, "on", **TV_ON)
     await _setup(hass, parts)

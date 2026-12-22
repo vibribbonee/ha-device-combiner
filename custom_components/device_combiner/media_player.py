@@ -13,6 +13,7 @@ from homeassistant.components.media_player import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
 
 from .combiner import Combiner
 from .const import ROLE_POWER_OFF, ROLE_POWER_ON, ROLE_SOURCE, ROLE_VOLUME
@@ -33,9 +34,17 @@ def _features(state: State | None) -> F:
     return F(int(state.attributes.get("supported_features", 0))) if state else F(0)
 
 
-class CombinedMediaPlayer(MainEntity, MediaPlayerEntity):
+class CombinedMediaPlayer(MainEntity, MediaPlayerEntity, RestoreEntity):
     def __init__(self, combiner: Combiner) -> None:
         super().__init__(combiner)
+        # A TV that is off lists no inputs; keep the last list so one can be picked to turn it on.
+        self._last_sources: list[str] | None = None
+
+    async def async_added_to_hass(self) -> None:
+        last = await self.async_get_last_state()
+        if last is not None and last.attributes.get("source_list"):
+            self._last_sources = list(last.attributes["source_list"])
+        await super().async_added_to_hass()
 
     # ---- which part -----------------------------------------------------
     def _media(self) -> State | None:
@@ -84,7 +93,8 @@ class CombinedMediaPlayer(MainEntity, MediaPlayerEntity):
             else:
                 features |= F.VOLUME_SET | F.VOLUME_STEP
         source = c.state(ROLE_SOURCE)
-        if source is not None and (source.domain != "media_player" or _features(source) & F.SELECT_SOURCE):
+        if self._last_sources or (
+                source is not None and (source.domain != "media_player" or _features(source) & F.SELECT_SOURCE)):
             features |= F.SELECT_SOURCE
         if self._sound() is not None:
             features |= F.SELECT_SOUND_MODE
@@ -118,9 +128,12 @@ class CombinedMediaPlayer(MainEntity, MediaPlayerEntity):
     @property
     def source_list(self) -> list[str] | None:
         state = self.combiner.state(ROLE_SOURCE)
-        if state is None:
-            return None
-        return state.attributes.get("source_list" if state.domain == "media_player" else "options")
+        sources = None
+        if state is not None:
+            sources = state.attributes.get("source_list" if state.domain == "media_player" else "options")
+        if sources:
+            self._last_sources = list(sources)
+        return self._last_sources
 
     @property
     def sound_mode(self) -> str | None:
