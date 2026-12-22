@@ -3,6 +3,7 @@
     "step": {
       "user": {
         "title": "Combine devices",
+        "description": "One device made of the parts of several.",
         "data": {
           "name": "Name",
           "kind": "Type",
